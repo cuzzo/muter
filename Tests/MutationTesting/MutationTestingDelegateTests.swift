@@ -81,6 +81,30 @@ final class MutationTestingDelegateTests: MuterTestCase {
         XCTAssertEqual(testProcess.executableURL?.path, "/tmp/swift")
     }
 
+    func test_testProcessAddsSchemataToAnInitiallyNilEnvironment() async throws {
+        process.environment = nil
+
+        let configuration = MuterConfiguration(
+            executable: "/tmp/swift",
+            arguments: ["test"]
+        )
+        let schemata = try MutationSchema.make(
+            filePath: "/path/fileName",
+            position: .init(line: 1)
+        )
+
+        let testProcess = try await sut.testProcess(
+            with: configuration,
+            schemata: schemata,
+            and: FileHandle(fileDescriptor: 0)
+        )
+
+        var expectedEnvironment = ProcessInfo.processInfo.environment
+        expectedEnvironment[schemata.id] = "YES"
+
+        XCTAssertEqual(testProcess.environment, expectedEnvironment)
+    }
+
     func test_switchOn() async throws {
         let schemata = try MutationSchema.make()
         let testRun = XCTestRun()

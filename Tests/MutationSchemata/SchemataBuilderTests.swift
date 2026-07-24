@@ -28,6 +28,27 @@ final class SchemataBuilderTests: MuterTestCase {
         XCTAssertEqual(actualMappings.mutationSchemata.count, 4)
     }
 
+    func test_schemataLookupUsesSourceLocationForReparsedSyntax() throws {
+        let storedCodeBlock = try sourceCode("return 1").statements
+        let reparsedCodeBlock = try sourceCode("return 1").statements
+        let mapping = SchemataMutationMapping()
+        let schema = try MutationSchema.make()
+        mapping.add(storedCodeBlock, schema)
+
+        XCTAssertEqual(mapping.schemata(reparsedCodeBlock), [schema])
+    }
+
+    func test_decodedSchemataPreservesMutationMetadata() throws {
+        let mapping = SchemataMutationMapping()
+        let schema = try MutationSchema.make()
+        mapping.add(CodeBlockItemListSyntax([]), schema)
+
+        let data = try JSONEncoder().encode(mapping)
+        let decoded = try JSONDecoder().decode(SchemataMutationMapping.self, from: data)
+
+        XCTAssertEqual(decoded.mutationSchemata, [schema])
+    }
+
     func test_mutationSwitch() throws {
         let originalSyntax = try sourceCode("\n  a != b\n").statements
         let mutationSchemata = try makeMutationSchemata([

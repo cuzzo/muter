@@ -6,6 +6,7 @@ typealias MutationSchemata = [MutationSchema]
 final class SchemataMutationMapping {
     let filePath: String
     fileprivate var mappings: [CodeBlockItemListSyntax: MutationSchemata]
+    private var mappingsByLocation: [CodeBlockLocation: MutationSchemata]
 
     var count: Int {
         mappings.count
@@ -42,6 +43,9 @@ final class SchemataMutationMapping {
     ) {
         self.filePath = filePath
         self.mappings = mappings
+        mappingsByLocation = mappings.reduce(into: [:]) { result, mapping in
+            result[CodeBlockLocation(mapping.key), default: []].append(contentsOf: mapping.value)
+        }
     }
 
     func add(
@@ -49,6 +53,7 @@ final class SchemataMutationMapping {
         _ schemata: MutationSchema
     ) {
         mappings[codeBlockSyntax, default: []].append(schemata)
+        mappingsByLocation[CodeBlockLocation(codeBlockSyntax), default: []].append(schemata)
     }
 
     func add(
@@ -56,12 +61,23 @@ final class SchemataMutationMapping {
         _ schemata: MutationSchemata
     ) {
         mappings[codeBlockSyntax, default: []].append(contentsOf: schemata)
+        mappingsByLocation[CodeBlockLocation(codeBlockSyntax), default: []].append(contentsOf: schemata)
     }
 
     func schemata(
         _ codeBlockSyntax: CodeBlockItemListSyntax
     ) -> MutationSchemata? {
-        mappings[codeBlockSyntax]
+        mappingsByLocation[CodeBlockLocation(codeBlockSyntax)]
+    }
+}
+
+private struct CodeBlockLocation: Hashable {
+    let start: Int
+    let end: Int
+
+    init(_ syntax: CodeBlockItemListSyntax) {
+        start = syntax.position.utf8Offset
+        end = syntax.endPosition.utf8Offset
     }
 }
 

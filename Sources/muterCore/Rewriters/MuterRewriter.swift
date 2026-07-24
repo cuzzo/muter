@@ -8,15 +8,15 @@ final class MuterRewriter: SyntaxRewriter {
     }
 
     override func visit(_ node: CodeBlockItemListSyntax) -> CodeBlockItemListSyntax {
+        let rewrittenNode = super.visit(node)
+
         guard let mutationSchemata = schemataMappings.schemata(node) else {
-            return super.visit(node)
+            return rewrittenNode
         }
 
-        let newNode = MutationSwitch.apply(
+        return MutationSwitch.apply(
             mutationSchemata: mutationSchemata,
-            with: node
+            with: rewrittenNode
         )
-
-        return super.visit(newNode)
     }
 }

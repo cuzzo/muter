@@ -170,7 +170,9 @@ struct MutationTestingDelegate: MutationTestingIODelegate {
         let process = process()
 
         if schemata != .null {
-            process.environment?[schemata.id] = "YES"
+            var environment = process.environment ?? ProcessInfo.processInfo.environment
+            environment[schemata.id] = "YES"
+            process.environment = environment
         }
 
         process.arguments = testCommandArguments

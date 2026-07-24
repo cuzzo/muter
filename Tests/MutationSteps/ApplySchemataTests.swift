@@ -35,20 +35,28 @@ final class ApplySchemataTests: MuterTestCase {
     }
 
     func test_appliesSchemataWithLazyLoadedSourceCode() async throws {
-        // Setup: Create a mutation mapping WITHOUT cached source
-        // ApplySchemata should re-parse the file on demand
-        let testFilePath = "\(fixturesDirectory)/sampleForDiscoveringMutations.swift"
-
-        // Ensure source code is NOT cached
-        state.sourceCodeByFilePath = [:]
-
-        // Create a simple mutation mapping
+        let source = "return true"
+        let testFilePath = "\(fixturesDirectory)/lazy-loaded-source.swift"
+        let discoveredSource = Parser.parse(source: source)
         let mapping = SchemataMutationMapping(filePath: testFilePath)
+        let schema = try MutationSchema.make(
+            filePath: testFilePath,
+            syntaxMutation: "return false"
+        )
+        mapping.add(discoveredSource.statements, schema)
+
+        try source.write(toFile: testFilePath, atomically: true, encoding: .utf8)
+        defer { try? FileManager.default.removeItem(atPath: testFilePath) }
+
+        state.sourceCodeByFilePath = [:]
         state.mutationMapping = [mapping]
 
-        // The sut should re-parse the file when source is not cached
-        let result = try await sut.run(with: state)
-        XCTAssertEqual(result.count, 0) // ApplySchemata returns empty changes
+        let expected = MuterRewriter(mapping).visit(discoveredSource).description
+        _ = try await sut.run(with: state)
+
+        XCTAssertNotEqual(writeFile.contentPassed, source)
+        XCTAssertEqual(writeFile.contentPassed, expected)
+        XCTAssertEqual(writeFile.pathPassed, testFilePath)
     }
 
     func test_skipsFilesWithMissingSource() async throws {

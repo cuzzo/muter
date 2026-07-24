@@ -80,7 +80,7 @@ private extension DiscoverMutationPoints {
                         group.leave()
                     }
 
-                    autoreleasepool {
+                    withMuterAutoreleasePool {
                         guard let sourceCode = self.prepareSourceCode(path) else {
                             return
                         }
@@ -140,6 +140,14 @@ private extension DiscoverMutationPoints {
         let url = URL(fileURLWithPath: filePath)
         return url.lastPathComponent.contains(".swift")
     }
+}
+
+private func withMuterAutoreleasePool(_ body: () -> Void) {
+#if os(Linux)
+    body()
+#else
+    autoreleasepool(invoking: body)
+#endif
 }
 
 private class DiscoveredFiles {

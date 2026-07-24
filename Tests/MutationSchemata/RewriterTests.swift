@@ -1,6 +1,7 @@
 @testable import muterCore
 import SnapshotTesting
 import SwiftParser
+import SwiftSyntax
 import TestingExtensions
 import XCTest
 
@@ -60,10 +61,54 @@ final class RewriterTests: MuterTestCase {
         let mapping = try XCTUnwrap(all.first)
 
         let sut = MuterRewriter(mapping)
+        let reparsedSource = Parser.parse(source: sourceCode.source.code.description)
 
-        let mutatedSourceCode = sut.rewrite(sourceCode.source.code).description
+        let mutatedSourceCode = sut.rewrite(reparsedSource).description
 
         AssertSnapshot(formatCode(mutatedSourceCode.description))
+    }
+
+    func test_nestedSchemataAreRetainedWhenParentIsRewritten() throws {
+        let source = Parser.parse(
+            source:
+            """
+            func example(_ condition: Bool) {
+                if condition {
+                    print("nested")
+                }
+            }
+            """
+        )
+        let function = try XCTUnwrap(
+            source.statements.first?.item.as(FunctionDeclSyntax.self)
+        )
+        let outerStatements = try XCTUnwrap(function.body?.statements)
+        let expressionStatement = try XCTUnwrap(
+            outerStatements.first?.item.as(ExpressionStmtSyntax.self)
+        )
+        let conditional = try XCTUnwrap(
+            expressionStatement.expression.as(IfExprSyntax.self)
+        )
+        let innerStatements = conditional.body.statements
+        let outerSchema = try MutationSchema.make(
+            filePath: "/path/example.swift",
+            syntaxMutation: "return",
+            position: MutationPosition(utf8Offset: 1, line: 1, column: 1)
+        )
+        let innerSchema = try MutationSchema.make(
+            filePath: "/path/example.swift",
+            syntaxMutation: "return",
+            position: MutationPosition(utf8Offset: 2, line: 2, column: 2)
+        )
+        let mappings = SchemataMutationMapping()
+        mappings.add(outerStatements, outerSchema)
+        mappings.add(innerStatements, innerSchema)
+
+        let reparsedSource = Parser.parse(source: source.description)
+        let rewrittenSource = MuterRewriter(mappings).rewrite(reparsedSource).description
+
+        XCTAssertTrue(rewrittenSource.contains(outerSchema.id))
+        XCTAssertTrue(rewrittenSource.contains(innerSchema.id))
     }
 }
 
